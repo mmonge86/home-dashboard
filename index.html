@@ -7,11 +7,11 @@
 <link rel="icon" href="icon.svg">
 <title>Home Dashboard</title>
 <style>
-:root{color-scheme:light;--pink:#ffe1ea;--blue:#90d7ff;--ice:#c9f9ff;--dark:#2e282a;--muted:rgb(46 40 42/.8);--line:rgb(46 40 42/.3)}
+:root{color-scheme:light;--white:#fffdfd;--blue:#90d7ff;--ice:#c9f9ff;--dark:#2e282a;--muted:rgb(46 40 42/.8);--line:rgb(46 40 42/.3)}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{background:var(--ice);color:var(--dark);font-family:Roboto,system-ui,sans-serif;display:flex;flex-direction:column;gap:3vmin;padding:4vmin;min-height:100%}
+body{background:var(--white);color:var(--dark);font-family:Roboto,system-ui,sans-serif;display:flex;flex-direction:column;gap:3vmin;padding:4vmin;min-height:100%}
 #panel{flex:1;min-width:0;display:flex;flex-direction:column;gap:3vmin}
 #calendar{min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px}
 #calendar-toolbar{display:flex;flex-wrap:wrap;gap:8px}
@@ -45,17 +45,17 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:2vmin;c
 footer a{color:inherit}
 #buttons{display:flex;gap:8px;flex:none}
 .has-calendar #buttons button{padding:0 12px}
-button,input,select{font:inherit;font-size:16px;min-height:48px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--pink);color:var(--dark)}
+button,input,select{font:inherit;font-size:16px;min-height:48px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--ice);color:var(--dark)}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--dark);outline-offset:2px}
-dialog{margin:auto;width:min(92vw,520px);background:var(--ice);color:inherit;border:1px solid var(--line);border-radius:12px;padding:24px}
+dialog{margin:auto;width:min(92vw,520px);background:var(--white);color:inherit;border:1px solid var(--line);border-radius:12px;padding:24px}
 dialog h2{margin:20px 0 12px;font-size:20px}
 dialog h2:first-child{margin-top:0}
 dialog p{font-size:15px;line-height:1.4;color:var(--muted)}
 dialog form{display:flex;gap:8px}
 #event-form{flex-direction:column;gap:12px}
 #event-form label{display:flex;flex-direction:column;gap:4px;font-size:15px}
-#event-form option{background:var(--ice)}
+#event-form option{background:var(--white)}
 #event-form input,#event-form select{flex:none;width:100%}
 dialog input{flex:1;min-width:0}
 #saved-cities div{display:flex;justify-content:space-between;align-items:center;min-height:52px}
