@@ -71,6 +71,9 @@ dialog input{flex:1;min-width:0}
 #welcome-hint{position:absolute;inset:0;display:grid;place-content:center;font-size:4vmin}
 #welcome-weather{position:absolute;left:4vmin;bottom:4vmin;padding:2vmin 3vmin;border-radius:12px;background:rgb(255 253 253/.6);backdrop-filter:blur(8px);font-size:3vmin}
 #welcome-weather b{display:block;font-size:8vmin;font-weight:300;line-height:1.2}
+#devices-dialog{width:min(92vw,720px)}
+#devices-frame{height:min(50vh,360px)}
+#devices-frame iframe{display:block;width:100%;height:100%;border:0}
 #photo-actions{display:flex;gap:8px;margin:8px 0}
 </style>
 </head>
@@ -90,7 +93,7 @@ dialog input{flex:1;min-width:0}
 <div class="row" id="days" hidden></div>
 <footer>
   <span><span id="status"></span> Clima: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></span>
-  <span id="buttons"><button id="devices">Smart Life</button> <button id="settings">Ajustes</button> <button id="fullscreen" class="fs">Pantalla completa</button></span>
+  <span id="buttons"><button id="devices">Dispositivos</button> <button id="settings">Ajustes</button> <button id="fullscreen" class="fs">Pantalla completa</button></span>
 </footer>
 </div>
 <aside id="calendar" hidden>
@@ -112,6 +115,12 @@ dialog input{flex:1;min-width:0}
   </form>
   <button id="event-cancel" style="margin-top:12px">Cancelar</button>
 </dialog>
+<dialog id="devices-dialog">
+  <h2>Dispositivos</h2>
+  <p id="devices-hint">Falta conectar el panel: pega la dirección de Apps Script en Ajustes. Mientras tanto, usa la app Smart Life.</p>
+  <div id="devices-frame" hidden></div>
+  <button id="devices-close" style="margin-top:12px">Cerrar</button>
+</dialog>
 <dialog id="settings-dialog">
   <h2>Ciudades</h2>
   <div id="saved-cities"></div>
@@ -120,6 +129,9 @@ dialog input{flex:1;min-width:0}
   <h2>Google Calendar</h2>
   <form id="calendar-form"><input id="calendar-id" aria-label="ID del calendario" placeholder="ID del calendario" autocomplete="off"><button>Guardar</button></form>
   <p style="margin-top:8px">Tu calendario principal usa tu correo como ID. Para ver varios, sepáralos con comas; para quitarlo, deja el campo vacío. Se guarda solo en este navegador, donde debes tener abierta tu sesión de Google.</p>
+  <h2>Panel de dispositivos</h2>
+  <form id="bridge-form"><input id="bridge-url" type="url" aria-label="Dirección de Apps Script" placeholder="https://script.google.com/…/exec" autocomplete="off"><button>Guardar</button></form>
+  <p id="bridge-status" role="status"></p>
   <h2>Fotos de bienvenida</h2>
   <p id="photo-status" role="status"></p>
   <div id="photo-actions"><button id="photo-add">Agregar fotos</button><button id="photo-clear">Quitar todas</button></div>
@@ -407,11 +419,28 @@ addEventListener('blur', () => { lastActivity = Date.now(); });
 setInterval(() => { if ($('welcome').hidden && Date.now() - lastActivity >= IDLE_MS) showWelcome(); }, 10 * 1000);
 showWelcome();
 
-// Smart Life: en ChromeOS intenta abrir la app; en otros equipos, su página en Play Store
+// Panel de dispositivos: una página privada de Apps Script; su dirección vive solo en este navegador
+const isBridgeUrl = url => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url);
+let devicesLoadedAt = 0;
 $('devices').onclick = () => {
-  const store = 'https://play.google.com/store/apps/details?id=com.tuya.smartlife';
-  if (navigator.userAgent.includes('CrOS')) location.href = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.tuya.smartlife;S.browser_fallback_url=' + encodeURIComponent(store) + ';end';
-  else window.open(store, '_blank', 'noopener');
+  const url = load('bridgeUrl') || '', ready = isBridgeUrl(url);
+  $('devices-hint').hidden = ready; $('devices-frame').hidden = !ready;
+  if (!ready) $('devices-frame').replaceChildren();
+  else if (!$('devices-frame').firstChild || Date.now() - devicesLoadedAt > 5 * 60 * 1000) {
+    const frame = document.createElement('iframe');
+    frame.title = 'Dispositivos'; frame.src = url;
+    $('devices-frame').replaceChildren(frame); devicesLoadedAt = Date.now();
+  }
+  $('devices-dialog').showModal();
+};
+$('devices-close').onclick = () => $('devices-dialog').close();
+$('settings').addEventListener('click', () => { $('bridge-url').value = load('bridgeUrl') || ''; $('bridge-status').textContent = ''; });
+$('bridge-form').onsubmit = e => {
+  e.preventDefault();
+  const url = $('bridge-url').value.trim();
+  if (url && !isBridgeUrl(url)) { $('bridge-status').textContent = 'Esa dirección no es válida. Debe empezar con https://script.google.com/macros/s/ y terminar en /exec.'; return; }
+  save('bridgeUrl', url); $('devices-frame').replaceChildren();
+  $('bridge-status').textContent = url ? 'Guardado solo en este navegador.' : 'Panel desconectado.';
 };
 
 // Ya publicada, la página se recarga sola cuando hay una versión nueva y se ve la bienvenida
