@@ -45,6 +45,7 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:2vmin;c
 footer a{color:inherit}
 #buttons{display:flex;gap:8px;flex:none}
 .has-calendar #buttons button{padding:0 12px}
+.wide-calendar footer{flex-wrap:wrap;gap:8px}
 button,input,select{font:inherit;font-size:16px;min-height:48px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--ice);color:var(--dark)}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--dark);outline-offset:2px}
@@ -65,9 +66,20 @@ dialog input{flex:1;min-width:0}
 @media(orientation:landscape){body.has-calendar{flex-direction:row}.has-calendar #calendar{flex:0 0 36%}
 .wide-calendar #calendar{flex-basis:56%}.wide-calendar #time{font-size:14vmin}.wide-calendar #date{font-size:2.9vmin}.wide-calendar #temp{font-size:8vmin}.wide-calendar #description{font-size:2.7vmin}.wide-calendar #extra,.wide-calendar #place{font-size:2.1vmin}.wide-calendar .row div{font-size:2.3vmin}.wide-calendar .row small{font-size:2vmin}}
 @media(orientation:portrait){body:not(.has-calendar) main{flex-direction:column;justify-content:space-evenly;align-items:flex-start}body:not(.has-calendar) #now{text-align:left}.has-calendar #panel{flex:none}.has-calendar #calendar{flex:1;min-height:300px}footer{flex-wrap:wrap}}
+#welcome{position:fixed;inset:0;z-index:1;width:100%;height:100%;padding:0;border:0;border-radius:0;background:var(--ice);text-align:left}
+#welcome img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#welcome-hint{position:absolute;inset:0;display:grid;place-content:center;font-size:4vmin}
+#welcome-weather{position:absolute;left:4vmin;bottom:4vmin;padding:2vmin 3vmin;border-radius:12px;background:rgb(255 253 253/.6);backdrop-filter:blur(8px);font-size:3vmin}
+#welcome-weather b{display:block;font-size:8vmin;font-weight:300;line-height:1.2}
+#photo-actions{display:flex;gap:8px;margin:8px 0}
 </style>
 </head>
 <body>
+<button id="welcome" aria-label="Entrar al tablero">
+  <span id="welcome-hint">Agrega fotos en Ajustes. Toca para entrar.</span>
+  <img id="welcome-photo" alt="" hidden>
+  <span id="welcome-weather" hidden><b id="welcome-temp"></b><span id="welcome-description"></span></span>
+</button>
 <div id="panel">
 <main>
   <section><div id="time"></div><div id="date"></div></section>
@@ -78,7 +90,7 @@ dialog input{flex:1;min-width:0}
 <div class="row" id="days" hidden></div>
 <footer>
   <span><span id="status"></span> Clima: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></span>
-  <span id="buttons"><button id="settings">Ajustes</button> <button id="fullscreen" class="fs">Pantalla completa</button></span>
+  <span id="buttons"><button id="devices">Smart Life</button> <button id="settings">Ajustes</button> <button id="fullscreen" class="fs">Pantalla completa</button></span>
 </footer>
 </div>
 <aside id="calendar" hidden>
@@ -108,6 +120,11 @@ dialog input{flex:1;min-width:0}
   <h2>Google Calendar</h2>
   <form id="calendar-form"><input id="calendar-id" aria-label="ID del calendario" placeholder="ID del calendario" autocomplete="off"><button>Guardar</button></form>
   <p style="margin-top:8px">Tu calendario principal usa tu correo como ID. Para ver varios, sepáralos con comas; para quitarlo, deja el campo vacío. Se guarda solo en este navegador, donde debes tener abierta tu sesión de Google.</p>
+  <h2>Fotos de bienvenida</h2>
+  <p id="photo-status" role="status"></p>
+  <div id="photo-actions"><button id="photo-add">Agregar fotos</button><button id="photo-clear">Quitar todas</button></div>
+  <input id="photo-input" type="file" accept="image/*" multiple hidden>
+  <p>Se guardan solo en este navegador; no se suben a internet.</p>
   <button id="close" style="margin-top:16px">Cerrar</button>
 </dialog>
 <script>
@@ -162,12 +179,15 @@ function renderWeather() {
   if (!w) {
     for (const id of ['temp', 'extra']) $(id).textContent = '';
     $('description').textContent = 'Cargando clima…'; $('place').textContent = cities[active].name;
-    $('hours').hidden = $('days').hidden = true;
+    $('hours').hidden = $('days').hidden = $('welcome-weather').hidden = true;
     return;
   }
   const [icon, text] = describeWeather(w.current.weather_code, w.current.is_day);
   $('temp').textContent = icon + ' ' + g(w.current.temperature_2m);
   $('description').textContent = text;
+  $('welcome-temp').textContent = $('temp').textContent;
+  $('welcome-description').textContent = text + ' · ' + cities[active].name;
+  $('welcome-weather').hidden = false;
   $('extra').textContent = `Sensación ${g(w.current.apparent_temperature)} · Humedad ${w.current.relative_humidity_2m}%`;
   $('place').textContent = cities[active].name;
   const h = w.hourly, d = w.daily;
@@ -317,7 +337,84 @@ const refreshAfterEvent = () => { if (eventPending && !document.hidden) { eventP
 addEventListener('focus', refreshAfterEvent);
 document.addEventListener('visibilitychange', refreshAfterEvent);
 
-// Ya publicada, la página se recarga sola cuando hay una versión nueva
+// Fotos de bienvenida: se reducen y se guardan en IndexedDB, solo en este navegador
+const photoStore = (mode, action) => new Promise((resolve, reject) => {
+  const open = indexedDB.open('home-dashboard', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('photos', {autoIncrement: true});
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const db = open.result, tx = db.transaction('photos', mode), request = action(tx.objectStore('photos'));
+    tx.oncomplete = () => { db.close(); resolve(request.result); };
+    tx.onabort = () => { db.close(); reject(tx.error); };
+  };
+});
+async function shrinkPhoto(file) {
+  const image = await createImageBitmap(file), scale = Math.min(1, 1920 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale);
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  return new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('Foto no compatible')), 'image/jpeg', .85));
+}
+async function showPhotoCount(note = '') {
+  try { $('photo-status').textContent = note + 'Fotos guardadas: ' + await photoStore('readonly', s => s.count()) + '.'; }
+  catch (e) { console.error(e); $('photo-status').textContent = 'No pude leer las fotos guardadas.'; }
+}
+async function addPhotos(files) {
+  let failed = 0;
+  $('photo-add').disabled = true;
+  for (const [i, file] of files.entries()) {
+    $('photo-status').textContent = `Guardando ${i + 1} de ${files.length}…`;
+    lastActivity = Date.now();
+    try { const photo = await shrinkPhoto(file); await photoStore('readwrite', s => s.add(photo)); } catch (e) { console.error(e); failed++; }
+  }
+  $('photo-add').disabled = false;
+  navigator.storage?.persist?.().catch(console.warn);
+  await showPhotoCount(failed ? `No pude guardar ${failed}; prueba con JPG. ` : '');
+}
+$('photo-add').onclick = () => $('photo-input').click();
+$('photo-input').onchange = async e => { const files = [...e.target.files]; e.target.value = ''; await addPhotos(files); };
+$('photo-clear').onclick = async () => {
+  try { await photoStore('readwrite', s => s.clear()); } catch (e) { console.error(e); }
+  showPhotoCount();
+};
+$('settings').addEventListener('click', () => showPhotoCount());
+
+// Bienvenida: aparece al cargar y tras 5 minutos sin uso, con una foto al azar
+const IDLE_MS = 5 * 60 * 1000;
+let lastActivity = Date.now(), lastPhoto = null, photoUrl = null;
+async function showWelcome() {
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  $('welcome').hidden = false;
+  let photo = null;
+  try {
+    const keys = await photoStore('readonly', s => s.getAllKeys());
+    const options = keys.length > 1 ? keys.filter(k => k !== lastPhoto) : keys;
+    if (options.length) {
+      lastPhoto = options[Math.floor(Math.random() * options.length)];
+      photo = await photoStore('readonly', s => s.get(lastPhoto));
+    }
+  } catch (e) { console.error(e); }
+  if (photoUrl) URL.revokeObjectURL(photoUrl);
+  photoUrl = photo ? URL.createObjectURL(photo) : null;
+  if (photoUrl) $('welcome-photo').src = photoUrl; else $('welcome-photo').removeAttribute('src');
+  $('welcome-photo').hidden = !photoUrl; $('welcome-hint').hidden = !!photoUrl;
+}
+$('welcome').onclick = () => { $('welcome').hidden = true; lastActivity = Date.now(); };
+for (const type of ['pointerdown', 'pointermove', 'keydown', 'input']) addEventListener(type, () => { lastActivity = Date.now(); }, {passive: true});
+// Tocar el calendario de Google solo se nota porque la página pierde el foco
+addEventListener('blur', () => { lastActivity = Date.now(); });
+setInterval(() => { if ($('welcome').hidden && Date.now() - lastActivity >= IDLE_MS) showWelcome(); }, 10 * 1000);
+showWelcome();
+
+// Smart Life: en ChromeOS intenta abrir la app; en otros equipos, su página en Play Store
+$('devices').onclick = () => {
+  const store = 'https://play.google.com/store/apps/details?id=com.tuya.smartlife';
+  if (navigator.userAgent.includes('CrOS')) location.href = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.tuya.smartlife;S.browser_fallback_url=' + encodeURIComponent(store) + ';end';
+  else window.open(store, '_blank', 'noopener');
+};
+
+// Ya publicada, la página se recarga sola cuando hay una versión nueva y se ve la bienvenida
 if (location.protocol.startsWith('http')) {
   let version;
   const checkVersion = async () => {
@@ -325,7 +422,7 @@ if (location.protocol.startsWith('http')) {
       const r = await fetch(location.pathname, {cache: 'no-store'});
       if (!r.ok) return;
       const t = await r.text();
-      if (version && t !== version && !document.querySelector('dialog[open]')) location.reload();
+      if (version && t !== version && !$('welcome').hidden) location.reload();
       version ??= t;
     } catch {}
   };
