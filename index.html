@@ -7,19 +7,19 @@
 <link rel="icon" href="icon.svg">
 <title>Home Dashboard</title>
 <style>
-:root{--pink:#ff1053;--blue:#90d7ff;--ice:#c9f9ff;--dark:#2e282a;--muted:rgb(201 249 255/.75);--line:rgb(144 215 255/.35);--surface:rgb(144 215 255/.1)}
+:root{color-scheme:light;--pink:#ffe1ea;--blue:#90d7ff;--ice:#c9f9ff;--dark:#2e282a;--muted:rgb(46 40 42/.8);--line:rgb(46 40 42/.3)}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{background:var(--dark);color:var(--ice);font-family:Roboto,system-ui,sans-serif;display:flex;flex-direction:column;gap:3vmin;padding:4vmin;min-height:100%}
+body{background:var(--ice);color:var(--dark);font-family:Roboto,system-ui,sans-serif;display:flex;flex-direction:column;gap:3vmin;padding:4vmin;min-height:100%}
 #panel{flex:1;min-width:0;display:flex;flex-direction:column;gap:3vmin}
 #calendar{min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px}
 #calendar-toolbar{display:flex;flex-wrap:wrap;gap:8px}
 #calendar-toolbar button{padding:0 12px}
-#calendar-toolbar [aria-pressed=true]{border-color:var(--pink);box-shadow:inset 0 -4px var(--pink)}
-#new-event{margin-left:auto;border-color:var(--pink)}
+#calendar-toolbar [aria-pressed=true]{border-color:var(--dark);background:var(--blue)}
+#new-event{margin-left:auto}
 #calendar-frame{flex:1;min-height:0}
-#calendar iframe{display:block;width:100%;height:100%;border:0;border-radius:8px;filter:invert(.9) hue-rotate(180deg)}
+#calendar iframe{display:block;width:100%;height:100%;border:0;border-radius:8px}
 .has-calendar main{gap:2vmin}
 .has-calendar #time{font-size:19vmin}
 .has-calendar #date{font-size:3.8vmin}
@@ -29,13 +29,13 @@ body{background:var(--dark);color:var(--ice);font-family:Roboto,system-ui,sans-s
 .has-calendar .row div{font-size:2.8vmin}
 .has-calendar .row small{font-size:2.3vmin}
 #cities{display:flex;flex-wrap:wrap;gap:8px}
-#cities [aria-pressed=true]{border-color:var(--pink);box-shadow:inset 0 -4px var(--pink)}
+#cities [aria-pressed=true]{border-color:var(--dark);background:var(--blue)}
 main{flex:1;display:flex;align-items:center;justify-content:space-between;gap:5vmin}
 #time{font-size:29vmin;font-weight:300;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-#date{font-size:5vmin;color:var(--blue);margin-top:1vmin}
+#date{font-size:5vmin;margin-top:1vmin}
 #date::first-letter{text-transform:uppercase}
 #now{text-align:right}
-#temp{color:var(--pink);font-size:17vmin;font-weight:300;line-height:1.1;white-space:nowrap}
+#temp{font-size:17vmin;font-weight:300;line-height:1.1;white-space:nowrap}
 #description{font-size:4.5vmin}
 #extra,#place{font-size:3vmin;color:var(--muted);margin-top:1vmin}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid var(--line);padding-top:2vmin;text-align:center}
@@ -45,18 +45,18 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:2vmin;c
 footer a{color:inherit}
 #buttons{display:flex;gap:8px;flex:none}
 .has-calendar #buttons button{padding:0 12px}
-button,input,select{font:inherit;font-size:16px;min-height:48px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ice)}
+button,input,select{font:inherit;font-size:16px;min-height:48px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--pink);color:var(--dark)}
 button{cursor:pointer}
-:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-dialog{margin:auto;width:min(92vw,520px);background:var(--dark);color:inherit;border:1px solid var(--line);border-radius:12px;padding:24px}
+:focus-visible{outline:3px solid var(--dark);outline-offset:2px}
+dialog{margin:auto;width:min(92vw,520px);background:var(--ice);color:inherit;border:1px solid var(--line);border-radius:12px;padding:24px}
 dialog h2{margin:20px 0 12px;font-size:20px}
 dialog h2:first-child{margin-top:0}
 dialog p{font-size:15px;line-height:1.4;color:var(--muted)}
 dialog form{display:flex;gap:8px}
 #event-form{flex-direction:column;gap:12px}
 #event-form label{display:flex;flex-direction:column;gap:4px;font-size:15px}
-#event-form option{background:var(--dark)}
-#event-form input,#event-form select{flex:none;width:100%;color-scheme:dark}
+#event-form option{background:var(--ice)}
+#event-form input,#event-form select{flex:none;width:100%}
 dialog input{flex:1;min-width:0}
 #saved-cities div{display:flex;justify-content:space-between;align-items:center;min-height:52px}
 #results button{display:block;width:100%;margin-top:8px;text-align:left}
