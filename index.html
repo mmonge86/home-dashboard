@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<title>Home Dashboard</title>
+<style>
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:#12181b;color:#f1ede4;font-family:Roboto,system-ui,sans-serif;display:flex;flex-direction:column;gap:3vmin;padding:4vmin;min-height:100%}
+#panel{flex:1;min-width:0;display:flex;flex-direction:column;gap:3vmin}
+#calendar{min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px}
+#calendar-toolbar{display:flex;flex-wrap:wrap;gap:8px}
+#calendar-toolbar button{padding:0 12px}
+#calendar-toolbar [aria-pressed=true]{border-color:#e9b872;color:#e9b872}
+#new-event{margin-left:auto}
+#calendar-frame{flex:1;min-height:0}
+#calendar iframe{display:block;width:100%;height:100%;border:0;border-radius:8px;filter:invert(.9) hue-rotate(180deg)}
+.has-calendar main{gap:2vmin}
+.has-calendar #time{font-size:19vmin}
+.has-calendar #date{font-size:3.8vmin}
+.has-calendar #temp{font-size:11vmin}
+.has-calendar #description{font-size:3.4vmin}
+.has-calendar #extra{font-size:2.5vmin}
+.has-calendar .row div{font-size:2.8vmin}
+.has-calendar .row small{font-size:2.3vmin}
+#cities{display:flex;flex-wrap:wrap;gap:8px}
+#cities [aria-pressed=true]{border-color:#e9b872;color:#e9b872}
+main{flex:1;display:flex;align-items:center;justify-content:space-between;gap:5vmin}
+#time{font-size:29vmin;font-weight:300;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#date{font-size:5vmin;color:#e9b872;margin-top:1vmin}
+#date::first-letter{text-transform:uppercase}
+#now{text-align:right}
+#temp{font-size:17vmin;font-weight:300;line-height:1.1;white-space:nowrap}
+#description{font-size:4.5vmin}
+#extra,#place{font-size:3vmin;color:#a9b5b8;margin-top:1vmin}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid #344146;padding-top:2vmin;text-align:center}
+.row div{font-size:3.3vmin;line-height:1.5}
+.row small{display:block;font-size:2.6vmin;color:#a9b5b8}
+footer{display:flex;justify-content:space-between;align-items:center;gap:2vmin;color:#a9b5b8;font-size:max(13px,2vmin)}
+footer a{color:inherit}
+#buttons{display:flex;gap:8px;flex:none}
+.has-calendar #buttons button{padding:0 12px}
+button,input,select{font:inherit;font-size:16px;min-height:48px;padding:0 18px;border-radius:8px;border:1px solid #4c5c62;background:#202a2e;color:#f1ede4}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #e9b872;outline-offset:2px}
+dialog{margin:auto;width:min(92vw,520px);background:#1a2327;color:inherit;border:1px solid #4c5c62;border-radius:12px;padding:24px}
+dialog h2{margin:20px 0 12px;font-size:20px}
+dialog h2:first-child{margin-top:0}
+dialog p{font-size:15px;line-height:1.4;color:#a9b5b8}
+dialog form{display:flex;gap:8px}
+#event-form{flex-direction:column;gap:12px}
+#event-form label{display:flex;flex-direction:column;gap:4px;font-size:15px}
+#event-form input,#event-form select{flex:none;width:100%;color-scheme:dark}
+dialog input{flex:1;min-width:0}
+#saved-cities div{display:flex;justify-content:space-between;align-items:center;min-height:52px}
+#results button{display:block;width:100%;margin-top:8px;text-align:left}
+#notice{margin:14px 0}
+:fullscreen footer #buttons .fs{display:none}
+@media(orientation:landscape){body.has-calendar{flex-direction:row}.has-calendar #calendar{flex:0 0 36%}
+.wide-calendar #calendar{flex-basis:56%}.wide-calendar #time{font-size:14vmin}.wide-calendar #date{font-size:2.9vmin}.wide-calendar #temp{font-size:8vmin}.wide-calendar #description{font-size:2.7vmin}.wide-calendar #extra,.wide-calendar #place{font-size:2.1vmin}.wide-calendar .row div{font-size:2.3vmin}.wide-calendar .row small{font-size:2vmin}}
+@media(orientation:portrait){body:not(.has-calendar) main{flex-direction:column;justify-content:space-evenly;align-items:flex-start}body:not(.has-calendar) #now{text-align:left}.has-calendar #panel{flex:none}.has-calendar #calendar{flex:1;min-height:300px}footer{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div id="panel">
+<main>
+  <section><div id="time"></div><div id="date"></div></section>
+  <section id="now"><div id="temp"></div><div id="description">Cargando clima…</div><div id="extra"></div><div id="place"></div></section>
+</main>
+<div id="cities"></div>
+<div class="row" id="hours" hidden></div>
+<div class="row" id="days" hidden></div>
+<footer>
+  <span><span id="status"></span> Clima: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></span>
+  <span id="buttons"><button id="settings">Ajustes</button> <button id="fullscreen" class="fs">Pantalla completa</button></span>
+</footer>
+</div>
+<aside id="calendar" hidden>
+  <div id="calendar-toolbar">
+    <button data-view="MONTH">Mes</button><button data-view="WEEK">Semana</button><button data-view="AGENDA">Agenda</button>
+    <button id="new-event">+ Evento</button>
+  </div>
+  <div id="calendar-frame"></div>
+</aside>
+<dialog id="event-dialog">
+  <h2>Nuevo evento</h2>
+  <form id="event-form">
+    <label>Título <input id="event-title" required autocomplete="off"></label>
+    <label>Fecha <input id="event-date" type="date" required></label>
+    <label>Duración <select id="event-duration"><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="90">1 hora y media</option><option value="120">2 horas</option><option value="180">3 horas</option><option value="240">4 horas</option><option value="day">Todo el día</option></select></label>
+    <label id="event-time-label">Hora de inicio <input id="event-time" type="time" required></label>
+    <p>Se abrirá Google Calendar con estos datos. Toca Guardar ahí para terminar.</p>
+    <button>Continuar en Google</button>
+  </form>
+  <button id="event-cancel" style="margin-top:12px">Cancelar</button>
+</dialog>
+<dialog id="settings-dialog">
+  <h2>Ciudades</h2>
+  <div id="saved-cities"></div>
+  <form id="city-search"><input id="q" required minlength="2" aria-label="Agregar ciudad" placeholder="Agregar ciudad" autocomplete="off"><button>Buscar</button></form>
+  <p id="notice" role="status"></p><div id="results"></div>
+  <h2>Google Calendar</h2>
+  <form id="calendar-form"><input id="calendar-id" aria-label="ID del calendario" placeholder="ID del calendario" autocomplete="off"><button>Guardar</button></form>
+  <p style="margin-top:8px">Tu calendario principal usa tu correo como ID. Para ver varios, sepáralos con comas; para quitarlo, deja el campo vacío. Se guarda solo en este navegador, donde debes tener abierta tu sesión de Google.</p>
+  <button id="close" style="margin-top:16px">Cerrar</button>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+// Chihuahua siempre es la primera; las demás se guardan en este navegador
+const BASE = {name: 'Chihuahua', lat: 28.63528, lon: -106.08889};
+let cities = [BASE, ...(load('cities') || [])];
+let active = 0, data = null;
+
+// Reloj: usa la hora y la zona horaria del equipo
+function updateClock() {
+  const d = new Date();
+  $('time').textContent = d.toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+  $('date').textContent = d.toLocaleDateString('es-MX', {weekday: 'long', day: 'numeric', month: 'long'});
+}
+updateClock(); setInterval(updateClock, 1000);
+
+// Códigos de clima de la OMM
+function describeWeather(c, isDay = 1) {
+  if (c === 0) return [isDay ? '☀️' : '🌙', 'Despejado'];
+  if (c <= 2) return [isDay ? '⛅' : '☁️', c === 1 ? 'Mayormente despejado' : 'Parcialmente nublado'];
+  if (c === 3) return ['☁️', 'Nublado'];
+  if (c <= 48) return ['🌫️', 'Niebla'];
+  if (c <= 57) return ['🌦️', 'Llovizna'];
+  if (c <= 67) return ['🌧️', 'Lluvia'];
+  if (c <= 77) return ['🌨️', 'Nieve'];
+  if (c <= 82) return ['🌧️', 'Chubascos'];
+  if (c <= 86) return ['🌨️', 'Nevadas'];
+  return ['⛈️', 'Tormenta'];
+}
+const g = n => Math.round(n) + '°';
+const rain = n => '💧 ' + (n ?? '–') + '%';
+function cell(title, middle, footer) {
+  const d = document.createElement('div');
+  const a = document.createElement('small'), b = document.createElement('small');
+  a.textContent = title; b.textContent = footer;
+  d.append(a, middle, b);
+  return d;
+}
+function renderWeather() {
+  $('cities').hidden = cities.length < 2;
+  $('cities').replaceChildren(...cities.map((c, i) => {
+    const b = document.createElement('button'), x = data?.ws[i];
+    b.textContent = c.name + (x ? ' ' + g(x.current.temperature_2m) : '');
+    b.setAttribute('aria-pressed', i === active);
+    b.onclick = () => { active = i; renderWeather(); };
+    return b;
+  }));
+  const w = data?.ws[active];
+  if (!w) {
+    for (const id of ['temp', 'extra']) $(id).textContent = '';
+    $('description').textContent = 'Cargando clima…'; $('place').textContent = cities[active].name;
+    $('hours').hidden = $('days').hidden = true;
+    return;
+  }
+  const [icon, text] = describeWeather(w.current.weather_code, w.current.is_day);
+  $('temp').textContent = icon + ' ' + g(w.current.temperature_2m);
+  $('description').textContent = text;
+  $('extra').textContent = `Sensación ${g(w.current.apparent_temperature)} · Humedad ${w.current.relative_humidity_2m}%`;
+  $('place').textContent = cities[active].name;
+  const h = w.hourly, d = w.daily;
+  const i0 = h.time.findIndex(x => x > w.current.time);
+  $('hours').replaceChildren(...[0, 2, 4, 6, 8, 10].map(n => i0 + n).filter(i => h.time[i]).map(i =>
+    cell(h.time[i].slice(11), describeWeather(h.weather_code[i], h.is_day[i])[0] + ' ' + g(h.temperature_2m[i]), rain(h.precipitation_probability[i]))));
+  $('days').replaceChildren(...d.time.map((f, i) =>
+    cell(i ? new Date(f + 'T12:00').toLocaleDateString('es-MX', {weekday: 'long'}) : 'Hoy',
+      `${describeWeather(d.weather_code[i])[0]} ${g(d.temperature_2m_max[i])} / ${g(d.temperature_2m_min[i])}`, rain(d.precipitation_probability_max[i]))));
+  $('hours').hidden = $('days').hidden = false;
+  $('status').textContent = 'Actualizado: ' + new Date(data.t).toLocaleString('es-MX', {weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}) + '.';
+}
+async function fetchJson(url) {
+  const r = await fetch(url, {signal: AbortSignal.timeout(15000)});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+const citiesKey = () => cities.map(c => c.lat + ',' + c.lon).join(';');
+async function updateWeather() {
+  const k = citiesKey();
+  try {
+    const r = await fetchJson('https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
+      latitude: cities.map(c => c.lat).join(), longitude: cities.map(c => c.lon).join(), timezone: 'auto', forecast_days: 5,
+      current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day',
+      hourly: 'temperature_2m,precipitation_probability,weather_code,is_day',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'}));
+    if (k !== citiesKey()) return;
+    data = {k, ws: [r].flat(), t: Date.now()};
+    renderWeather(); save('weather', data);
+  } catch (e) {
+    if (k !== citiesKey()) return;
+    console.error(e);
+    if (!data?.ws[active]) $('description').textContent = 'No pude obtener el clima';
+    if (!$('status').textContent.startsWith('⚠️')) $('status').textContent = '⚠️ Sin datos nuevos. ' + $('status').textContent;
+  }
+}
+const cached = load('weather');
+if (cached?.k === citiesKey()) data = cached;
+renderWeather(); updateWeather(); setInterval(updateWeather, 15 * 60 * 1000);
+addEventListener('online', updateWeather);
+
+// Ajustes: ciudades
+function setCities(results, i) {
+  cities = results; active = i; data = null;
+  save('cities', cities.slice(1));
+  renderSavedCities(); renderWeather(); updateWeather();
+}
+function renderSavedCities() {
+  $('saved-cities').replaceChildren(...cities.map((c, i) => {
+    const d = document.createElement('div'), n = document.createElement('span');
+    n.textContent = c.name + (i ? '' : ' (predeterminada)'); d.append(n);
+    if (i) {
+      const b = document.createElement('button');
+      b.textContent = 'Quitar'; b.setAttribute('aria-label', 'Quitar ' + c.name);
+      b.onclick = () => setCities(cities.filter(x => x !== c), 0);
+      d.append(b);
+    }
+    return d;
+  }));
+}
+$('settings').onclick = () => { renderSavedCities(); $('calendar-id').value = load('calendar') || ''; $('settings-dialog').showModal(); };
+$('close').onclick = () => $('settings-dialog').close();
+$('city-search').onsubmit = async e => {
+  e.preventDefault();
+  $('results').replaceChildren(); $('notice').textContent = 'Buscando…';
+  try {
+    const r = await fetchJson('https://geocoding-api.open-meteo.com/v1/search?' + new URLSearchParams({name: $('q').value.trim(), count: 6, language: 'es'}));
+    const res = r.results || [];
+    $('notice').textContent = res.length ? 'Toca la correcta:' : 'No la encontré. Escribe solo el nombre de la ciudad.';
+    $('results').replaceChildren(...res.map(x => {
+      const b = document.createElement('button');
+      b.textContent = [x.name, x.admin1, x.country].filter(Boolean).join(', ');
+      b.onclick = () => {
+        const n = {name: x.name, lat: x.latitude, lon: x.longitude};
+        const existing = cities.findIndex(c => c.lat === n.lat && c.lon === n.lon);
+        if (existing >= 0) { active = existing; renderWeather(); } else setCities([...cities, n], cities.length);
+        $('results').replaceChildren(); $('notice').textContent = ''; $('q').value = '';
+        $('settings-dialog').close();
+      };
+      return b;
+    }));
+  } catch (err) { console.error(err); $('notice').textContent = 'No pude buscar. Revisa la conexión e intenta de nuevo.'; }
+};
+
+// Pantalla completa; pide a ChromeOS no apagar la pantalla mientras la página esté visible
+let wakeLock = null;
+async function keepAwake() {
+  if (document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { console.warn('Sin bloqueo de pantalla:', e); }
+}
+document.addEventListener('visibilitychange', () => { keepAwake(); if (!document.hidden) updateWeather(); });
+$('fullscreen').onclick = () => { document.documentElement.requestFullscreen().catch(console.error); keepAwake(); };
+keepAwake();
+
+// Google Calendar: el ID vive solo en este navegador, nunca en el código
+function renderCalendar() {
+  const ids = (load('calendar') || '').split(',').map(x => x.trim()).filter(Boolean);
+  // Última vista elegida; el marco de Google solo acepta estas tres
+  const saved = load('calendarView'), view = ['MONTH', 'WEEK', 'AGENDA'].includes(saved) ? saved : 'AGENDA';
+  document.body.classList.toggle('has-calendar', ids.length > 0);
+  document.body.classList.toggle('wide-calendar', ids.length > 0 && view !== 'AGENDA');
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
+  $('calendar').hidden = !ids.length;
+  if (!ids.length) return $('calendar-frame').replaceChildren();
+  const q = new URLSearchParams({mode: view, hl: 'es_419', ctz: Intl.DateTimeFormat().resolvedOptions().timeZone, showTitle: 0, showPrint: 0, showTabs: 0, showCalendars: 0, showTz: 0});
+  ids.forEach(x => q.append('src', x));
+  const f = document.createElement('iframe');
+  f.title = 'Google Calendar'; f.src = 'https://calendar.google.com/calendar/embed?' + q;
+  $('calendar-frame').replaceChildren(f);
+}
+$('calendar-form').onsubmit = e => { e.preventDefault(); save('calendar', $('calendar-id').value.trim()); renderCalendar(); $('settings-dialog').close(); };
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { save('calendarView', b.dataset.view); renderCalendar(); });
+renderCalendar(); setInterval(renderCalendar, 15 * 60 * 1000);
+
+// Evento nuevo: abre Google Calendar con los datos llenos; la persona lo guarda ahí
+const pad = n => String(n).padStart(2, '0');
+const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const isoTime = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const compact = (d, allDay) => isoDate(d).replaceAll('-', '') + (allDay ? '' : 'T' + isoTime(d).replace(':', '') + '00');
+function eventUrl(title, date, time, duration) {
+  const allDay = duration === 'day';
+  const start = new Date(`${date}T${allDay ? '12:00' : time}`), end = new Date(start);
+  if (allDay) end.setDate(end.getDate() + 1); else end.setMinutes(end.getMinutes() + Number(duration));
+  return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+    action: 'TEMPLATE', text: title, dates: compact(start, allDay) + '/' + compact(end, allDay), ctz: Intl.DateTimeFormat().resolvedOptions().timeZone});
+}
+function toggleEventTime() {
+  const allDay = $('event-duration').value === 'day';
+  $('event-time-label').hidden = $('event-time').disabled = allDay;
+}
+let eventPending = false;
+$('event-duration').onchange = toggleEventTime;
+$('new-event').onclick = () => {
+  const d = new Date(); d.setHours(d.getHours() + 1, 0);
+  $('event-form').reset();
+  $('event-date').value = isoDate(d); $('event-time').value = isoTime(d); $('event-duration').value = '60';
+  toggleEventTime(); $('event-dialog').showModal();
+};
+$('event-cancel').onclick = () => $('event-dialog').close();
+$('event-form').onsubmit = e => {
+  e.preventDefault();
+  window.open(eventUrl($('event-title').value.trim(), $('event-date').value, $('event-time').value, $('event-duration').value), '_blank', 'noopener');
+  eventPending = true; $('event-dialog').close();
+};
+// Al volver de Google, recarga el calendario para mostrar el evento
+const refreshAfterEvent = () => { if (eventPending && !document.hidden) { eventPending = false; renderCalendar(); } };
+addEventListener('focus', refreshAfterEvent);
+document.addEventListener('visibilitychange', refreshAfterEvent);
+
+// Ya publicada, la página se recarga sola cuando hay una versión nueva
+if (location.protocol.startsWith('http')) {
+  let version;
+  const checkVersion = async () => {
+    try {
+      const r = await fetch(location.pathname, {cache: 'no-store'});
+      if (!r.ok) return;
+      const t = await r.text();
+      if (version && t !== version && !document.querySelector('dialog[open]')) location.reload();
+      version ??= t;
+    } catch {}
+  };
+  checkVersion(); setInterval(checkVersion, 10 * 60 * 1000);
+}
+</script>
+</body>
+</html>
