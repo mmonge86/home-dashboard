@@ -72,8 +72,11 @@ dialog input{flex:1;min-width:0}
 #welcome-weather{position:absolute;left:4vmin;bottom:4vmin;padding:2vmin 3vmin;border-radius:12px;background:rgb(255 253 253/.6);backdrop-filter:blur(8px);font-size:3vmin}
 #welcome-weather b{display:block;font-size:8vmin;font-weight:300;line-height:1.2}
 #devices-dialog{width:min(92vw,720px)}
-#devices-frame{height:min(50vh,360px)}
-#devices-frame iframe{display:block;width:100%;height:100%;border:0}
+#devices-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+#devices-list button{min-height:72px;text-align:left}
+#devices-list [aria-pressed=true]{border-color:var(--dark);background:var(--blue)}
+#devices-list small{display:block}
+button:disabled{opacity:.55;cursor:default}
 #photo-actions{display:flex;gap:8px;margin:8px 0}
 </style>
 </head>
@@ -117,8 +120,8 @@ dialog input{flex:1;min-width:0}
 </dialog>
 <dialog id="devices-dialog">
   <h2>Dispositivos</h2>
-  <p id="devices-hint">Falta conectar el panel: pega la dirección de Apps Script en Ajustes. Mientras tanto, usa la app Smart Life.</p>
-  <div id="devices-frame" hidden></div>
+  <p id="devices-message" role="status"></p>
+  <div id="devices-list"></div>
   <button id="devices-close" style="margin-top:12px">Cerrar</button>
 </dialog>
 <dialog id="settings-dialog">
@@ -130,8 +133,8 @@ dialog input{flex:1;min-width:0}
   <form id="calendar-form"><input id="calendar-id" aria-label="ID del calendario" placeholder="ID del calendario" autocomplete="off"><button>Guardar</button></form>
   <p style="margin-top:8px">Tu calendario principal usa tu correo como ID. Para ver varios, sepáralos con comas; para quitarlo, deja el campo vacío. Se guarda solo en este navegador, donde debes tener abierta tu sesión de Google.</p>
   <h2>Panel de dispositivos</h2>
-  <form id="bridge-form"><input id="bridge-url" type="url" aria-label="Dirección de Apps Script" placeholder="https://script.google.com/…/exec" autocomplete="off"><button>Guardar</button></form>
-  <p id="bridge-status" role="status"></p>
+  <form id="devices-form"><input id="devices-token" type="password" aria-label="Token de Home Assistant" placeholder="Token de Home Assistant" autocomplete="off"><button>Guardar</button></form>
+  <p id="devices-status" role="status"></p>
   <h2>Fotos de bienvenida</h2>
   <p id="photo-status" role="status"></p>
   <div id="photo-actions"><button id="photo-add">Agregar fotos</button><button id="photo-clear">Quitar todas</button></div>
@@ -419,29 +422,72 @@ addEventListener('blur', () => { lastActivity = Date.now(); });
 setInterval(() => { if ($('welcome').hidden && Date.now() - lastActivity >= IDLE_MS) showWelcome(); }, 10 * 1000);
 showWelcome();
 
-// Panel de dispositivos: una página privada de Apps Script; su dirección vive solo en este navegador
-const isBridgeUrl = url => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url);
-let devicesLoadedAt = 0;
-$('devices').onclick = () => {
-  const url = load('bridgeUrl') || '', ready = isBridgeUrl(url);
-  $('devices-hint').hidden = ready; $('devices-frame').hidden = !ready;
-  if (!ready) $('devices-frame').replaceChildren();
-  else if (!$('devices-frame').firstChild || Date.now() - devicesLoadedAt > 5 * 60 * 1000) {
-    const frame = document.createElement('iframe');
-    frame.title = 'Dispositivos'; frame.src = url;
-    $('devices-frame').replaceChildren(frame); devicesLoadedAt = Date.now();
+// Luces: Home Assistant corre en el Linux de esta misma Chromebook; el token vive solo en este navegador
+const HOME_ASSISTANT = 'http://localhost:8123';
+const lightsBusy = new Set();
+async function callHomeAssistant(path, body) {
+  let r;
+  try {
+    r = await fetch(HOME_ASSISTANT + path, {
+      method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(10000),
+      headers: {Authorization: 'Bearer ' + load('homeAssistantToken'), ...(body && {'Content-Type': 'application/json'})},
+      body: body && JSON.stringify(body)});
+  } catch (e) {
+    console.error(e);
+    throw new Error('Home Assistant no responde. Abre la Terminal de Linux, espera un minuto e intenta de nuevo. Si es la primera vez, revisa los permisos.');
   }
-  $('devices-dialog').showModal();
-};
+  if (r.status === 401) throw new Error('El token no es válido. Crea otro en Home Assistant y guárdalo en Ajustes.');
+  if (!r.ok) throw new Error('Home Assistant respondió con un error (' + r.status + ').');
+  return r.json();
+}
+function drawLights(lights) {
+  $('devices-list').replaceChildren(...lights.map(light => {
+    const b = document.createElement('button'), label = document.createElement('small');
+    const on = light.state === 'on', available = on || light.state === 'off', busy = lightsBusy.has(light.entity_id);
+    label.textContent = busy ? 'Enviando…' : on ? 'Encendido' : available ? 'Apagado' : 'Sin conexión';
+    b.append(light.attributes.friendly_name || light.entity_id, label);
+    b.setAttribute('aria-pressed', on); b.disabled = busy || !available;
+    b.onclick = async () => {
+      lightsBusy.add(light.entity_id); b.disabled = true; label.textContent = 'Enviando…';
+      let problem = '';
+      try {
+        await callHomeAssistant('/api/services/light/turn_' + (on ? 'off' : 'on'), {entity_id: light.entity_id});
+        await new Promise(done => setTimeout(done, 400));
+      } catch (e) { problem = e.message; }
+      lightsBusy.delete(light.entity_id);
+      await refreshLights();
+      if (problem) $('devices-message').textContent = problem;
+    };
+    return b;
+  }));
+}
+async function refreshLights() {
+  if (!load('homeAssistantToken')) {
+    $('devices-list').replaceChildren();
+    $('devices-message').textContent = 'Falta conectar Home Assistant: guarda su token en Ajustes.';
+    return;
+  }
+  try {
+    const lights = (await callHomeAssistant('/api/states')).filter(x => x.entity_id.startsWith('light.'));
+    lights.sort((a, b) => (a.attributes.friendly_name || '').localeCompare(b.attributes.friendly_name || ''));
+    drawLights(lights);
+    $('devices-message').textContent = lights.length ? '' : 'Home Assistant no tiene luces agregadas.';
+  } catch (e) { $('devices-list').replaceChildren(); $('devices-message').textContent = e.message; }
+}
+$('devices').onclick = () => { $('devices-message').textContent = 'Cargando…'; $('devices-dialog').showModal(); refreshLights(); };
 $('devices-close').onclick = () => $('devices-dialog').close();
-$('settings').addEventListener('click', () => { $('bridge-url').value = load('bridgeUrl') || ''; $('bridge-status').textContent = ''; });
-$('bridge-form').onsubmit = e => {
+setInterval(() => { if ($('devices-dialog').open && !document.hidden && !lightsBusy.size && load('homeAssistantToken')) refreshLights(); }, 5000);
+$('settings').addEventListener('click', () => {
+  $('devices-token').value = '';
+  $('devices-status').textContent = load('homeAssistantToken') ? 'Token guardado solo en este navegador. Para quitarlo, guarda el campo vacío.' : 'Se guarda solo en este navegador.';
+});
+$('devices-form').onsubmit = e => {
   e.preventDefault();
-  const url = $('bridge-url').value.trim();
-  if (url && !isBridgeUrl(url)) { $('bridge-status').textContent = 'Esa dirección no es válida. Debe empezar con https://script.google.com/macros/s/ y terminar en /exec.'; return; }
-  save('bridgeUrl', url); $('devices-frame').replaceChildren();
-  $('bridge-status').textContent = url ? 'Guardado solo en este navegador.' : 'Panel desconectado.';
+  const token = $('devices-token').value.trim();
+  save('homeAssistantToken', token); $('devices-token').value = '';
+  $('devices-status').textContent = token ? 'Token guardado. Abre Dispositivos para probarlo.' : 'Token quitado.';
 };
+try { localStorage.removeItem('bridgeUrl'); } catch {}
 
 // Ya publicada, la página se recarga sola cuando hay una versión nueva y se ve la bienvenida
 if (location.protocol.startsWith('http')) {
